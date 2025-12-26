@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Imphal Study Center - Manager</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { -webkit-tap-highlight-color: transparent; }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        .animate-in { animation: fade-in 0.2s ease-out; }
+        @keyframes fade-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-slate-100 font-sans pb-32 select-none">
+
+    <!-- Header -->
+    <div class="bg-white p-3 sticky top-0 z-30 shadow-md flex justify-between items-center border-b border-slate-200">
+        <div class="flex items-center">
+            <!-- Logo Placeholder -->
+            <div class="h-10 w-10 bg-blue-900 rounded-lg flex items-center justify-center text-white font-bold text-xs mr-2">ISC</div>
+            <h1 class="text-lg font-bold text-blue-900">Imphal Study Center</h1>
+        </div>
+        <div class="flex items-center space-x-2 bg-green-50 px-3 py-1 rounded-full border border-green-200">
+            <span class="relative flex h-2 w-2">
+              <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+            </span>
+            <span class="text-[10px] font-bold text-green-700">ONLINE</span>
+        </div>
+    </div>
+
+    <div class="p-4 max-w-lg mx-auto space-y-6">
+
+        <!-- Stats Row -->
+        <div class="grid grid-cols-3 gap-2">
+            <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">Occupied</p>
+                <p class="text-lg font-bold text-slate-800"><span id="active-count">0</span>/56</p>
+            </div>
+            <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">Overdue</p>
+                <p class="text-lg font-bold text-red-600"><span id="expire-count">0</span></p>
+            </div>
+            <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 text-center">
+                <p class="text-[10px] text-slate-400 font-bold uppercase">Revenue</p>
+                <p class="text-lg font-bold text-green-600">?<span id="revenue-display">0</span></p>
+            </div>
+        </div>
+
+        <!-- Seat Map -->
+        <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
+            <div class="flex justify-between items-end mb-4">
+                <h2 class="font-bold text-slate-700 text-sm flex items-center">
+                    <i data-lucide="layout-grid" class="w-4 h-4 mr-2 text-blue-900"></i> Seat Map
+                </h2>
+                <div class="flex space-x-2 text-[8px] uppercase font-bold text-slate-400">
+                    <span class="flex items-center"><span class="w-2 h-2 bg-blue-500 rounded-full mr-1"></span>D</span>
+                    <span class="flex items-center"><span class="w-2 h-2 bg-teal-400 rounded-full mr-1"></span>W</span>
+                    <span class="flex items-center"><span class="w-2 h-2 bg-purple-500 rounded-full mr-1"></span>M</span>
+                </div>
+            </div>
+            <div class="grid grid-cols-5 gap-2 max-h-[400px] overflow-y-auto no-scrollbar" id="seat-grid"></div>
+        </div>
+
+        <!-- Table -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+            <div class="p-4 border-b border-slate-100 bg-slate-50 flex justify-between items-center">
+                <h2 class="font-bold text-slate-700 text-sm flex items-center">
+                    <i data-lucide="clock" class="w-4 h-4 mr-2 text-blue-600"></i> Active Subscriptions
+                </h2>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead class="bg-slate-50 text-[10px] uppercase text-slate-400 font-bold">
+                        <tr>
+                            <th class="p-3 border-b">Seat</th>
+                            <th class="p-3 border-b">Student</th>
+                            <th class="p-3 border-b text-right">Expires</th>
+                            <th class="p-3 border-b text-center">Edit</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expiry-table-body" class="text-sm text-slate-700"></tbody>
+                </table>
+                <div id="empty-table-msg" class="hidden p-8 text-center text-slate-400 text-xs">No active subscriptions</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN MODAL -->
+    <div id="main-modal" class="fixed inset-0 z-50 hidden flex items-end sm:items-center justify-center bg-black bg-opacity-60 backdrop-blur-sm">
+        <div class="bg-white w-full max-w-sm rounded-t-2xl sm:rounded-2xl overflow-hidden animate-in slide-in-from-bottom duration-300">
+            <div class="bg-slate-50 p-4 border-b border-slate-100 flex justify-between items-center">
+                <h3 class="font-bold text-lg text-slate-800">Seat <span id="modal-seat-id"></span></h3>
+                <button onclick="closeModal()" class="bg-slate-200 p-1 rounded-full text-slate-500 hover:bg-slate-300">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="p-6">
+                
+                <!-- VIEW 1: NEW BOOKING -->
+                <div id="view-empty" class="hidden space-y-4">
+                    <div class="space-y-3">
+                        <input type="text" id="input-name" placeholder="Student Name" class="w-full p-3 border border-slate-200 rounded-xl text-sm outline-none font-bold text-slate-800">
+                        <input type="number" id="input-phone" placeholder="Phone Number" class="w-full p-3 border border-slate-200 rounded-xl text-sm outline-none">
+                        
+                        <!-- PLAN SELECTOR -->
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="setPlan('daily')" id="btn-daily" class="plan-btn p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center">
+                                <span>1 Day</span><span class="opacity-70">?99</span>
+                            </button>
+                            <button onclick="setPlan('weekly')" id="btn-weekly" class="plan-btn p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center">
+                                <span>7 Days</span><span class="opacity-70">?599</span>
+                            </button>
+                            <button onclick="setPlan('monthly')" id="btn-monthly" class="plan-btn p-2 rounded-xl border text-[10px] font-bold flex flex-col items-center">
+                                <span>30 Days</span><span class="opacity-70">?1199</span>
+                            </button>
+                        </div>
+                    </div>
+                    <button onclick="confirmBooking()" class="w-full bg-blue-900 text-white py-3 rounded-xl font-bold shadow-lg shadow-blue-200 mt-2">Confirm Booking</button>
+                </div>
+
+                <!-- VIEW 2: ACTIVE SEAT (DETAILS) -->
+                <div id="view-occupied" class="hidden">
+                    <div class="flex items-center space-x-4 mb-6">
+                        <div class="bg-blue-100 w-12 h-12 rounded-full flex items-center justify-center text-lg font-bold text-blue-700" id="profile-initial">?</div>
+                        <div class="flex-1">
+                            <h2 class="text-xl font-bold text-slate-800" id="profile-name">Name</h2>
+                            <div class="flex items-center mt-1 text-slate-600 bg-slate-100 rounded px-2 py-1 w-fit">
+                                <i data-lucide="phone" class="w-3 h-3 mr-2"></i>
+                                <span class="text-sm font-bold" id="profile-phone">--</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-4">
+                        <div class="flex justify-between items-center mb-2">
+                            <span class="text-xs text-slate-400 uppercase">Expires On</span>
+                            <div class="flex items-center">
+                                <span class="text-xs font-bold text-slate-800 mr-2" id="profile-expiry">Date</span>
+                            </div>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-xs text-slate-400 uppercase">Status</span>
+                            <span class="font-bold" id="profile-days-text">--</span>
+                        </div>
+                        <div class="mt-2 text-center">
+                             <span id="profile-plan-badge" class="text-[10px] uppercase font-bold px-2 py-1 rounded bg-slate-200 text-slate-600">Plan</span>
+                        </div>
+                    </div>
+                    
+                    <!-- ACTION BUTTONS -->
+                    <div id="default-actions" class="grid grid-cols-2 gap-3">
+                        <button onclick="showExtensionMenu()" class="flex items-center justify-center bg-green-50 text-green-700 border border-green-200 py-3 rounded-xl font-bold text-sm">
+                            <i data-lucide="clock" class="w-4 h-4 mr-2"></i> Extend
+                        </button>
+                        <button id="btn-remove" onclick="startRemoveProcess()" class="flex items-center justify-center bg-red-50 text-red-700 border border-red-200 py-3 rounded-xl font-bold text-sm transition-all">
+                            <i data-lucide="trash-2" class="w-4 h-4 mr-2"></i> Remove
+                        </button>
+                    </div>
+
+                    <!-- EXTENSION MENU -->
+                    <div id="extension-menu" class="hidden space-y-3 bg-slate-50 p-3 rounded-xl border border-slate-200 animate-in">
+                        <div class="flex justify-between items-center">
+                            <p class="text-xs font-bold text-slate-500 uppercase">Add Time</p>
+                            <button onclick="hideExtensionMenu()" class="text-xs text-slate-400 hover:text-red-500">Cancel</button>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button onclick="confirmExtension('daily')" class="p-2 bg-white border border-blue-200 rounded-lg text-blue-700 flex flex-col items-center shadow-sm active:scale-95 transition-transform">
+                                <span class="text-[10px] font-bold">+1 Day</span>
+                                <span class="text-[9px]">?99</span>
+                            </button>
+                            <button onclick="confirmExtension('weekly')" class="p-2 bg-white border border-teal-200 rounded-lg text-teal-700 flex flex-col items-center shadow-sm active:scale-95 transition-transform">
+                                <span class="text-[10px] font-bold">+7 Days</span>
+                                <span class="text-[9px]">?599</span>
+                            </button>
+                            <button onclick="confirmExtension('monthly')" class="p-2 bg-white border border-purple-200 rounded-lg text-purple-700 flex flex-col items-center shadow-sm active:scale-95 transition-transform">
+                                <span class="text-[10px] font-bold">+30 Days</span>
+                                <span class="text-[9px]">?1199</span>
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- 56 SEAT GENERATION ---
+        let seats = Array.from({length: 56}, (_, i) => ({
+            id: i + 1, status: 'free', name: null, phone: null, plan: null, price: 0, start: null, expiry: null
+        }));
+
+        // DEMO DATA
+        const today = new Date();
+        const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
+        seats[0] = { id: 1, status: 'occupied', name: 'Rohit S.', phone: '9862000101', plan: 'daily', price: 99, start: today.toISOString(), expiry: tomorrow.toISOString() };
+
+        let selectedSeatId = null;
+        let currentPlan = 'daily';
+        let deleteStage = 0;
+
+        function render() {
+            renderGrid();
+            renderTable();
+            updateStats();
+            lucide.createIcons();
+        }
+
+        function renderGrid() {
+            const grid = document.getElementById('seat-grid');
+            grid.innerHTML = '';
+            
+            seats.forEach(seat => {
+                const btn = document.createElement('button');
+                btn.onclick = () => openModal(seat.id);
+                
+                let bg = "bg-white border-slate-200 text-slate-300";
+                if (seat.status === 'occupied') {
+                    const days = getDaysLeft(seat.expiry);
+                    if (days < 0) bg = "bg-red-50 border-red-500 text-red-600 animate-pulse";
+                    else if (days <= 2) bg = "bg-orange-50 border-orange-500 text-orange-600";
+                    else if (seat.plan === 'weekly') bg = "bg-teal-50 border-teal-400 text-teal-600";
+                    else if (seat.plan === 'monthly') bg = "bg-purple-50 border-purple-400 text-purple-600";
+                    else bg = "bg-blue-50 border-blue-400 text-blue-600";
+                }
+                btn.className = `aspect-square rounded-lg border flex flex-col items-center justify-center transition-all active:scale-95 relative ${bg}`;
+                btn.innerHTML = `<span class="font-bold text-sm">${seat.id}</span>`;
+                grid.appendChild(btn);
+            });
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('expiry-table-body');
+            tbody.innerHTML = '';
+            const occupiedSeats = seats.filter(s => s.status === 'occupied');
+            
+            document.getElementById('empty-table-msg').classList.toggle('hidden', occupiedSeats.length > 0);
+            occupiedSeats.sort((a, b) => new Date(a.expiry) - new Date(b.expiry));
+
+            occupiedSeats.forEach(seat => {
+                const tr = document.createElement('tr');
+                const days = getDaysLeft(seat.expiry);
+                let timeColor = days < 0 ? "text-red-600 font-bold" : "text-green-600";
+                let rowBg = days < 0 ? "bg-red-50 border-b border-red-100" : "border-b border-slate-50 hover:bg-slate-50";
+                if(days >= 0 && days <= 2) timeColor = "text-orange-500 font-bold";
+
+                tr.className = `transition-colors ${rowBg}`;
+                tr.innerHTML = `
+                    <td class="p-3 font-bold text-slate-700">#${seat.id}</td>
+                    <td class="p-3">
+                        <div class="font-bold text-slate-800 text-xs">${seat.name}</div>
+                        <div class="text-[10px] text-slate-500 mt-0.5">${seat.phone || 'No Phone'}</div>
+                    </td>
+                    <td class="p-3 text-right ${timeColor} text-xs">${days < 0 ? 'Expired' : days + ' Days'}<br><span class="text-[9px] uppercase font-bold text-slate-400">${seat.plan}</span></td>
+                    <td class="p-3 text-center"><button onclick="openModal(${seat.id})" class="text-blue-600 p-1 hover:bg-blue-50 rounded"><i data-lucide="edit-3" class="w-4 h-4"></i></button></td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function updateStats() {
+            const active = seats.filter(s => s.status === 'occupied').length;
+            const overdue = seats.filter(s => s.status === 'occupied' && getDaysLeft(s.expiry) < 0).length;
+            let rev = seats.reduce((sum, s) => sum + (s.status === 'occupied' ? (s.price || 0) : 0), 0);
+
+            document.getElementById('active-count').innerText = active;
+            document.getElementById('expire-count').innerText = overdue;
+            document.getElementById('revenue-display').innerText = rev;
+        }
+
+        function openModal(id) {
+            selectedSeatId = parseInt(id);
+            const seat = seats.find(s => s.id === selectedSeatId);
+            document.getElementById('main-modal').classList.remove('hidden');
+            document.getElementById('modal-seat-id').innerText = id;
+            deleteStage = 0;
+            const btnRemove = document.getElementById('btn-remove');
+            btnRemove.innerHTML = `<i data-lucide="trash-2" class="w-4 h-4 mr-2"></i> Remove`;
+            btnRemove.className = "flex items-center justify-center bg-red-50 text-red-700 border border-red-200 py-3 rounded-xl font-bold text-sm transition-all";
+            
+            hideExtensionMenu();
+            lucide.createIcons();
+
+            if (seat.status === 'free') {
+                document.getElementById('view-empty').classList.remove('hidden');
+                document.getElementById('view-occupied').classList.add('hidden');
+                document.getElementById('input-name').value = '';
+                document.getElementById('input-phone').value = '';
+                setPlan('daily');
+            } else {
+                document.getElementById('view-empty').classList.add('hidden');
+                document.getElementById('view-occupied').classList.remove('hidden');
+                document.getElementById('profile-name').innerText = seat.name;
+                document.getElementById('profile-initial').innerText = seat.name ? seat.name.charAt(0) : '?';
+                document.getElementById('profile-phone').innerText = seat.phone || 'No Phone';
+                document.getElementById('profile-expiry').innerText = formatDate(seat.expiry);
+                document.getElementById('profile-plan-badge').innerText = `${seat.plan} (Total ?${seat.price})`;
+                
+                const days = getDaysLeft(seat.expiry);
+                const statusEl = document.getElementById('profile-days-text');
+                statusEl.innerText = days < 0 ? `Overdue (${Math.abs(days)}d)` : `${days} Days Left`;
+                statusEl.className = days < 0 ? "text-red-600 font-bold" : "text-green-600 font-bold";
+            }
+        }
+        function closeModal() { document.getElementById('main-modal').classList.add('hidden'); }
+        
+        function setPlan(plan) {
+            currentPlan = plan;
+            document.querySelectorAll('.plan-btn').forEach(b => b.className = "plan-btn p-2 rounded-xl border border-slate-200 text-slate-400 flex flex-col items-center justify-center opacity-70");
+            const activeBtn = document.getElementById(`btn-${plan}`);
+            let color = "blue";
+            if(plan === 'weekly') color = "teal";
+            if(plan === 'monthly') color = "purple";
+            activeBtn.className = `plan-btn p-2 rounded-xl border-2 flex flex-col items-center justify-center shadow-sm bg-${color}-50 border-${color}-500 text-${color}-700`;
+        }
+
+        function confirmBooking() {
+            const name = document.getElementById('input-name').value;
+            const phone = document.getElementById('input-phone').value || "No Phone";
+            if(!name) return;
+            
+            const now = new Date();
+            const exp = new Date();
+            let price = 0;
+
+            if (currentPlan === 'monthly') {
+                exp.setDate(now.getDate() + 30); price = 1199;
+            } else if (currentPlan === 'weekly') {
+                exp.setDate(now.getDate() + 7); price = 599;
+            } else {
+                exp.setDate(now.getDate() + 1); price = 99;
+            }
+            
+            const idx = seats.findIndex(s => s.id === selectedSeatId);
+            seats[idx] = { 
+                id: selectedSeatId, status: 'occupied', name: name, phone: phone, 
+                plan: currentPlan, price: price,
+                start: now.toISOString().split('T')[0], 
+                expiry: exp.toISOString().split('T')[0] 
+            };
+            closeModal(); render();
+        }
+
+        function showExtensionMenu() {
+            document.getElementById('default-actions').classList.add('hidden');
+            document.getElementById('extension-menu').classList.remove('hidden');
+        }
+        function hideExtensionMenu() {
+            document.getElementById('default-actions').classList.remove('hidden');
+            document.getElementById('extension-menu').classList.add('hidden');
+        }
+        
+        function confirmExtension(type) {
+            const idx = seats.findIndex(s => s.id === selectedSeatId);
+            let days = 0;
+            let cost = 0;
+            
+            if(type === 'daily') { days = 1; cost = 99; }
+            else if(type === 'weekly') { days = 7; cost = 599; }
+            else if(type === 'monthly') { days = 30; cost = 1199; }
+
+            let currentExp = new Date(seats[idx].expiry);
+            const today = new Date();
+            if (currentExp < today) currentExp = new Date(); // Reset if expired
+            
+            currentExp.setDate(currentExp.getDate() + days);
+            
+            seats[idx].expiry = currentExp.toISOString().split('T')[0];
+            seats[idx].price += cost;
+            seats[idx].plan = type;
+            
+            closeModal(); render();
+        }
+        
+        function startRemoveProcess() {
+            const btn = document.getElementById('btn-remove');
+            if (deleteStage === 0) {
+                deleteStage = 1;
+                btn.innerHTML = "Confirm?";
+                btn.className = "flex items-center justify-center bg-red-600 text-white border border-red-700 py-3 rounded-xl font-bold text-sm shadow-lg animate-pulse";
+            } else {
+                const idx = seats.findIndex(s => s.id === parseInt(selectedSeatId));
+                seats[idx] = { id: parseInt(selectedSeatId), status: 'free', name:null, phone:null, plan:null, price:0, start:null, expiry:null };
+                closeModal(); render();
+            }
+        }
+
+        function getDaysLeft(expiry) { return Math.ceil((new Date(expiry) - new Date()) / (1000 * 60 * 60 * 24)); }
+        function formatDate(str) { return new Date(str).toLocaleDateString('en-US', {month:'short', day:'numeric'}); }
+
+        render();
+    </script>
+</body>
+</html>
